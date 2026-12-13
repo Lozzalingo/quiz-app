@@ -375,17 +375,40 @@ body {
     color: #c5221f;
 }
 
-.tiered-scoring-toggle {
+.tiered-btn {
+    height: 28px;
+    padding: 0 10px;
+    border: 1.5px solid #dadce0;
+    border-radius: 14px;
+    background: transparent;
+    color: #5f6368;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-    font-size: 12px;
-    color: #5f6368;
+    gap: 4px;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+    margin-left: 8px;
 }
 
-.tiered-scoring-toggle input[type="checkbox"] {
-    accent-color: var(--brand-primary);
+.tiered-btn:hover {
+    border-color: var(--brand-primary);
+    color: var(--brand-primary);
+    background: var(--brand-shadow, #e8f0fe);
+}
+
+.tiered-btn.active {
+    border-color: var(--brand-primary);
+    background: var(--brand-primary);
+    color: white;
+}
+
+.tiered-btn.active:hover {
+    background: var(--brand-primary-hover, var(--brand-primary));
+    border-color: var(--brand-primary-hover, var(--brand-primary));
 }
 
 .tiered-answer-row {
@@ -1400,13 +1423,28 @@ function renderQuestions() {
                            value="${q.points || 1}"
                            onchange="updateQuestion(${index}, 'points', parseFloat(this.value))"
                            min="0" step="0.5">
-                    ` : ''}
-                    <span class="field-label" style="margin: 0; ${!(q.tiered_answers && q.tiered_answers.length) ? 'margin-left: 8px;' : ''}">Wrong:</span>
+                    <span class="field-label" style="margin: 0; margin-left: 8px;">Wrong:</span>
                     <input type="number" class="points-input"
                            value="${q.penalty_points || 0}"
                            onchange="updateQuestion(${index}, 'penalty_points', parseFloat(this.value))"
                            min="0" step="0.5"
                            title="Points deducted for wrong answers">
+                    ` : `
+                    <span class="field-label" style="margin: 0;">Wrong:</span>
+                    <input type="number" class="points-input"
+                           value="${q.penalty_points || 0}"
+                           onchange="updateQuestion(${index}, 'penalty_points', parseFloat(this.value))"
+                           min="0" step="0.5"
+                           title="Points deducted for wrong answers">
+                    `}
+                    ${(q.type === 'text' || q.type === 'number') ? `
+                    <button type="button" name="toggle_tiered_${index}"
+                            class="tiered-btn ${q.tiered_answers && q.tiered_answers.length ? 'active' : ''}"
+                            onclick="toggleTieredScoring(${index}, ${!(q.tiered_answers && q.tiered_answers.length)}); renderQuestions();"
+                            title="Toggle tiered scoring">
+                        ⊞ Tiered
+                    </button>
+                    ` : ''}
                 </div>
                 ` : '<div style="margin-right: auto;"></div>'}
                 <button type="button" class="icon-btn" name="duplicate_question_${index}" onclick="duplicateQuestion(${index})" title="Duplicate">⧉</button>
@@ -1502,15 +1540,10 @@ function renderValidation(q, index) {
 
     return `
         <div class="field-group">
-            <div class="tiered-scoring-toggle">
-                <input type="checkbox" id="tiered-toggle-${index}" ${useTiered ? 'checked' : ''}
-                       onchange="toggleTieredScoring(${index}, this.checked)">
-                <label for="tiered-toggle-${index}">Tiered scoring (different points per answer)</label>
-            </div>
             ${useTiered ? `
-                <div class="tiered-hint" style="font-size: 11px; color: #80868b; margin-bottom: 8px;">
-                    ${isNumber ? 'Teams score points for the first exact number that matches.' : 'Teams score points for the first matching answer. Use | for OR, + for AND.'}
-                    Tiers are checked top to bottom.
+                <div class="field-label">Tiered Answers</div>
+                <div style="font-size: 11px; color: #80868b; margin-bottom: 8px;">
+                    ${isNumber ? 'Award points for specific numbers. First match wins.' : 'Award points for specific answers. Use | for OR, + for AND. First match wins.'}
                 </div>
                 ${tieredRowsHtml}
             ` : `
