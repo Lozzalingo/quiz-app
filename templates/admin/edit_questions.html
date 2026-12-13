@@ -376,7 +376,7 @@ body {
 }
 
 .tiered-btn {
-    height: 28px;
+    height: 26px;
     padding: 0 10px;
     border: 1.5px solid #dadce0;
     border-radius: 14px;
@@ -386,12 +386,14 @@ body {
     font-weight: 600;
     letter-spacing: 0.3px;
     cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 4px;
     white-space: nowrap;
     transition: all 0.15s ease;
     margin-left: 8px;
+    vertical-align: middle;
+    line-height: 1;
 }
 
 .tiered-btn:hover {
@@ -440,6 +442,24 @@ body {
     font-size: 11px;
     color: #80868b;
     white-space: nowrap;
+}
+
+.add-tier-btn {
+    border: none;
+    background: transparent;
+    color: var(--brand-primary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: opacity 0.15s ease;
+}
+
+.add-tier-btn:hover {
+    opacity: 0.75;
 }
 
 .empty-state {
@@ -1531,8 +1551,8 @@ function renderValidation(q, index) {
         tieredRowsHtml += `
             <div class="tiered-answer-row">
                 <span class="tiered-answer-label" style="visibility: hidden;">+</span>
-                <button type="button" class="add-option-btn" name="add_tier_${index}"
-                        onclick="addTieredAnswer(${index})" style="font-size: 12px; padding: 4px 10px;">
+                <button type="button" class="add-tier-btn" name="add_tier_${index}"
+                        onclick="addTieredAnswer(${index})">
                     + Add answer tier
                 </button>
             </div>`;
