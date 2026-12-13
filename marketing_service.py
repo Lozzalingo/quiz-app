@@ -1,5 +1,5 @@
 """
-Client for the centralised Marketing service (marketing.laurence.computer).
+Client for the centralised Marketing service (mailer.laurence.computer).
 
 Provides helpers for creating campaigns, sending newsletters, and tracking
 UTM links. All requests authenticate with X-API-Key.
@@ -10,13 +10,13 @@ import requests
 
 def _headers():
     """Build auth headers from environment."""
-    api_key = os.environ.get('MARKETING_SERVICE_API_KEY', '')
+    api_key = os.environ.get('MAILER_SERVICE_API_KEY', '')
     return {'X-API-Key': api_key, 'Content-Type': 'application/json'}
 
 
 def _base_url():
-    """Return the marketing service base URL."""
-    return os.environ.get('MARKETING_SERVICE_URL', 'https://marketing.laurence.computer')
+    """Return the mailer service base URL."""
+    return os.environ.get('MAILER_SERVICE_URL', 'https://mailer.laurence.computer')
 
 
 def create_campaign(name, description='', campaign_type='newsletter'):
@@ -32,7 +32,7 @@ def create_campaign(name, description='', campaign_type='newsletter'):
     """
     try:
         resp = requests.post(
-            f'{_base_url()}/api/marketing/campaigns',
+            f'{_base_url()}/api/mailer/campaigns',
             json={'name': name, 'description': description, 'campaign_type': campaign_type},
             headers=_headers(),
             timeout=10
@@ -69,7 +69,7 @@ def create_newsletter(subject, body_html, subscriber_list_id=None, campaign_id=N
             payload['campaign_id'] = campaign_id
 
         resp = requests.post(
-            f'{_base_url()}/api/marketing/newsletters',
+            f'{_base_url()}/api/mailer/newsletters',
             json=payload,
             headers=_headers(),
             timeout=10
@@ -94,7 +94,7 @@ def send_newsletter(newsletter_id):
     """
     try:
         resp = requests.post(
-            f'{_base_url()}/api/marketing/newsletters/{newsletter_id}/send',
+            f'{_base_url()}/api/mailer/newsletters/{newsletter_id}/send',
             headers=_headers(),
             timeout=30
         )
@@ -118,7 +118,7 @@ def get_campaign_stats(campaign_id):
     """
     try:
         resp = requests.get(
-            f'{_base_url()}/api/marketing/campaigns/{campaign_id}/stats',
+            f'{_base_url()}/api/mailer/campaigns/{campaign_id}/stats',
             headers=_headers(),
             timeout=10
         )

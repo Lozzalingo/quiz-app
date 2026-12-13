@@ -22,7 +22,7 @@ login_manager = LoginManager()
 socketio = SocketIO()
 migrate = Migrate()
 csrf = CSRFProtect()
-lozzalingo = Lozzalingo()  # Initialised in create_app via init_app()
+lozzalingo = Lozzalingo({'features': {'analytics': False}})  # analytics: migrated to lza.js centralised service
 
 # Active timers storage: {round_id: {'end_time': timestamp, 'game_id': int}}
 active_timers = {}

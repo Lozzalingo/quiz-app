@@ -242,7 +242,20 @@ def calculate_points_for_answer(question_config, answer_text, other_answers=None
     penalty_points = question_config.get('penalty_points', 0)
 
     if q_type == 'text':
-        # Text question - check regex pattern
+        # Tiered scoring: check each tier in order, return points for first match
+        tiered_answers = question_config.get('tiered_answers')
+        if tiered_answers:
+            for tier in tiered_answers:
+                tier_pattern = tier.get('answer', '')
+                tier_points = tier.get('points', 0)
+                if validate_text_answer(answer_text, tier_pattern):
+                    return float(tier_points)
+            # No tier matched - apply penalty if answer was attempted
+            if answer_text and answer_text.strip() and penalty_points:
+                return -float(penalty_points)
+            return 0.0
+
+        # Standard mode - check regex pattern
         if validate_text_answer(answer_text, validation):
             return float(base_points)
         # Wrong answer - apply penalty if answer was attempted
@@ -251,6 +264,28 @@ def calculate_points_for_answer(question_config, answer_text, other_answers=None
         return 0.0
 
     elif q_type == 'number':
+        # Tiered scoring: check each tier in order, return points for first match
+        tiered_answers = question_config.get('tiered_answers')
+        if tiered_answers:
+            try:
+                player_num = float(answer_text)
+            except (ValueError, TypeError):
+                if answer_text and answer_text.strip() and penalty_points:
+                    return -float(penalty_points)
+                return 0.0
+            for tier in tiered_answers:
+                tier_answer = tier.get('answer', '')
+                tier_points = tier.get('points', 0)
+                try:
+                    if float(tier_answer) == player_num:
+                        return float(tier_points)
+                except (ValueError, TypeError):
+                    pass
+            # No tier matched - apply penalty if answer was attempted
+            if answer_text and answer_text.strip() and penalty_points:
+                return -float(penalty_points)
+            return 0.0
+
         # Number question - use math formula if provided
         if validation:
             return calculate_math_score(validation, answer_text, other_answers)

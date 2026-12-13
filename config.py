@@ -49,8 +49,8 @@ class Config:
     RATELIMIT_HEADERS_ENABLED = True
 
     # Marketing service
-    MARKETING_SERVICE_URL = os.environ.get('MARKETING_SERVICE_URL', 'https://marketing.laurence.computer')
-    MARKETING_SERVICE_API_KEY = os.environ.get('MARKETING_SERVICE_API_KEY', '')
+    MAILER_SERVICE_URL = os.environ.get('MAILER_SERVICE_URL', 'https://mailer.laurence.computer')
+    MAILER_SERVICE_API_KEY = os.environ.get('MAILER_SERVICE_API_KEY', '')
 
     # DigitalOcean Spaces (S3-compatible) for media uploads
     DO_SPACES_KEY = os.environ.get('DO_SPACES_KEY', '')

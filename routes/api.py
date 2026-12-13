@@ -283,13 +283,15 @@ def update_question(round_id, question_id):
             if 'option_points' in data:
                 q['option_points'] = data['option_points']
                 q['custom_option_points'] = True
+            if 'tiered_answers' in data:
+                q['tiered_answers'] = data['tiered_answers']
             updated_question = q
             break
 
     round_obj.set_questions(questions)
 
-    # Re-score all existing answers for this question if validation changed
-    if updated_question and ('validation' in data or 'correct_answer' in data):
+    # Re-score all existing answers for this question if scoring config changed
+    if updated_question and ('validation' in data or 'correct_answer' in data or 'tiered_answers' in data):
         from utils import apply_round_deduplication
         answers = Answer.query.filter_by(round_id=round_id, question_id=question_id).all()
         affected_teams = set()

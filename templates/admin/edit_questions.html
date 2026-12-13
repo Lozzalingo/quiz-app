@@ -375,6 +375,50 @@ body {
     color: #c5221f;
 }
 
+.tiered-scoring-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: #5f6368;
+}
+
+.tiered-scoring-toggle input[type="checkbox"] {
+    accent-color: var(--brand-primary);
+}
+
+.tiered-answer-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.tiered-answer-row input[type="text"],
+.tiered-answer-row input[type="number"] {
+    padding: 6px 8px;
+    border: 1px solid #dadce0;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+.tiered-answer-row .tier-answer-input {
+    flex: 1;
+}
+
+.tiered-answer-row .tier-points-input {
+    width: 60px;
+    flex: none;
+    text-align: center;
+}
+
+.tiered-answer-label {
+    font-size: 11px;
+    color: #80868b;
+    white-space: nowrap;
+}
+
 .empty-state {
     text-align: center;
     padding: 40px;
@@ -1350,12 +1394,14 @@ function renderQuestions() {
             <div class="card-actions">
                 ${(q.type !== 'description' && q.type !== 'betting' && q.type !== 'ordering' && q.type !== 'estimate' && q.type !== 'pairing' && q.type !== 'photo_video') ? `
                 <div style="margin-right: auto; display: flex; align-items: center; gap: 6px;">
+                    ${!(q.tiered_answers && q.tiered_answers.length) ? `
                     <span class="field-label" style="margin: 0;">Pts:</span>
                     <input type="number" class="points-input"
                            value="${q.points || 1}"
                            onchange="updateQuestion(${index}, 'points', parseFloat(this.value))"
                            min="0" step="0.5">
-                    <span class="field-label" style="margin: 0; margin-left: 8px;">Wrong:</span>
+                    ` : ''}
+                    <span class="field-label" style="margin: 0; ${!(q.tiered_answers && q.tiered_answers.length) ? 'margin-left: 8px;' : ''}">Wrong:</span>
                     <input type="number" class="points-input"
                            value="${q.penalty_points || 0}"
                            onchange="updateQuestion(${index}, 'penalty_points', parseFloat(this.value))"
@@ -1422,14 +1468,59 @@ function renderRadioOptions(q, index) {
 
 function renderValidation(q, index) {
     const isNumber = q.type === 'number';
+    const useTiered = !!(q.tiered_answers && q.tiered_answers.length);
+
+    let tieredRowsHtml = '';
+    if (useTiered) {
+        const tiers = q.tiered_answers || [];
+        tiers.forEach((tier, tierIndex) => {
+            tieredRowsHtml += `
+                <div class="tiered-answer-row">
+                    <span class="tiered-answer-label">${tierIndex + 1}.</span>
+                    <input type="${isNumber ? 'number' : 'text'}" class="tier-answer-input"
+                           value="${escapeHtml(String(tier.answer || ''))}"
+                           onchange="updateTieredAnswer(${index}, ${tierIndex}, 'answer', this.value)"
+                           placeholder="${isNumber ? 'Exact number' : 'Paris | London'}">
+                    <input type="number" class="tier-points-input"
+                           value="${tier.points !== undefined ? tier.points : 1}"
+                           onchange="updateTieredAnswer(${index}, ${tierIndex}, 'points', parseFloat(this.value) || 0)"
+                           min="0" step="0.5" title="Points for this answer">
+                    <span class="tiered-answer-label">pts</span>
+                    <button type="button" class="option-delete-btn" name="remove_tier_${index}_${tierIndex}"
+                            onclick="removeTieredAnswer(${index}, ${tierIndex})" title="Remove">×</button>
+                </div>`;
+        });
+        tieredRowsHtml += `
+            <div class="tiered-answer-row">
+                <span class="tiered-answer-label" style="visibility: hidden;">+</span>
+                <button type="button" class="add-option-btn" name="add_tier_${index}"
+                        onclick="addTieredAnswer(${index})" style="font-size: 12px; padding: 4px 10px;">
+                    + Add answer tier
+                </button>
+            </div>`;
+    }
+
     return `
         <div class="field-group">
-            <div class="field-label">${isNumber ? 'Score Formula' : 'Validation Pattern'}</div>
-            <input type="text" class="field-input"
-                   value="${escapeHtml(q.validation || '')}"
-                   onchange="updateQuestion(${index}, 'validation', this.value)"
-                   placeholder="${isNumber ? 'answer * 4' : 'Paris | London'}">
-            <div class="field-hint">${isNumber ? 'Use "answer" as the variable. E.g., answer * 2 + 10' : 'Use | for OR, + for AND. E.g., Paris + France | London + UK'}</div>
+            <div class="tiered-scoring-toggle">
+                <input type="checkbox" id="tiered-toggle-${index}" ${useTiered ? 'checked' : ''}
+                       onchange="toggleTieredScoring(${index}, this.checked)">
+                <label for="tiered-toggle-${index}">Tiered scoring (different points per answer)</label>
+            </div>
+            ${useTiered ? `
+                <div class="tiered-hint" style="font-size: 11px; color: #80868b; margin-bottom: 8px;">
+                    ${isNumber ? 'Teams score points for the first exact number that matches.' : 'Teams score points for the first matching answer. Use | for OR, + for AND.'}
+                    Tiers are checked top to bottom.
+                </div>
+                ${tieredRowsHtml}
+            ` : `
+                <div class="field-label">${isNumber ? 'Score Formula' : 'Validation Pattern'}</div>
+                <input type="text" class="field-input"
+                       value="${escapeHtml(q.validation || '')}"
+                       onchange="updateQuestion(${index}, 'validation', this.value)"
+                       placeholder="${isNumber ? 'answer * 4' : 'Paris | London'}">
+                <div class="field-hint">${isNumber ? 'Use "answer" as the variable. E.g., answer * 2 + 10' : 'Use | for OR, + for AND. E.g., Paris + France | London + UK'}</div>
+            `}
         </div>
     `;
 }
@@ -2084,6 +2175,42 @@ function removeRadioOption(qIndex, optIndex) {
     }
 
     renderQuestions();
+}
+
+function toggleTieredScoring(qIndex, enabled) {
+    if (enabled) {
+        // Start with one empty tier
+        questions[qIndex].tiered_answers = [{ answer: '', points: 1 }];
+        // Clear standard validation since tiered takes over
+        questions[qIndex].validation = '';
+    } else {
+        delete questions[qIndex].tiered_answers;
+    }
+    renderQuestions();
+}
+
+function addTieredAnswer(qIndex) {
+    if (!questions[qIndex].tiered_answers) {
+        questions[qIndex].tiered_answers = [];
+    }
+    questions[qIndex].tiered_answers.push({ answer: '', points: 1 });
+    renderQuestions();
+}
+
+function removeTieredAnswer(qIndex, tierIndex) {
+    if (questions[qIndex].tiered_answers) {
+        questions[qIndex].tiered_answers.splice(tierIndex, 1);
+        // If no tiers left, turn off tiered mode
+        if (questions[qIndex].tiered_answers.length === 0) {
+            delete questions[qIndex].tiered_answers;
+        }
+    }
+    renderQuestions();
+}
+
+function updateTieredAnswer(qIndex, tierIndex, field, value) {
+    if (!questions[qIndex].tiered_answers) return;
+    questions[qIndex].tiered_answers[tierIndex][field] = value;
 }
 
 function setCorrectAnswer(qIndex, answer) {
