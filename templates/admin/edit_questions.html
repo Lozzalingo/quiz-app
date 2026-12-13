@@ -2212,9 +2212,10 @@ function removeRadioOption(qIndex, optIndex) {
 
 function toggleTieredScoring(qIndex, enabled) {
     if (enabled) {
-        // Start with one empty tier
-        questions[qIndex].tiered_answers = [{ answer: '', points: 1 }];
-        // Clear standard validation since tiered takes over
+        // Carry existing validation pattern into the first tier rather than losing it
+        const existingAnswer = questions[qIndex].validation || '';
+        const existingPoints = questions[qIndex].points || 1;
+        questions[qIndex].tiered_answers = [{ answer: existingAnswer, points: existingPoints }];
         questions[qIndex].validation = '';
     } else {
         delete questions[qIndex].tiered_answers;
