@@ -533,6 +533,16 @@ def submit_round(round_id):
                 except (ValueError, TypeError):
                     points = 0
 
+        # Handle vote/poll questions
+        elif q_type == 'vote':
+            vote_choice = request.form.get(f'vote_{q_id}', '').strip()
+            predict_choice = request.form.get(f'predict_{q_id}', '').strip()
+            if not vote_choice and not predict_choice:
+                continue  # Skip if neither answered
+            answer_text = json.dumps({'vote': vote_choice, 'predict': predict_choice})
+            # Points = 0 until admin sets the winning option (correct_answer)
+            points = 0
+
         # Handle pairing questions specially
         elif q_type == 'pairing':
             pairing_config = q.get('pairing', {})

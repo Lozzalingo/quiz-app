@@ -1424,10 +1424,11 @@ function renderQuestions() {
                     <option value="estimate" ${q.type === 'estimate' ? 'selected' : ''}>Estimate</option>
                     <option value="pairing" ${q.type === 'pairing' ? 'selected' : ''}>Pairing</option>
                     <option value="photo_video" ${q.type === 'photo_video' ? 'selected' : ''}>Photo/Video Task</option>
+                    <option value="vote" ${q.type === 'vote' ? 'selected' : ''}>Vote / Poll</option>
                 </select>
             </div>
 
-            ${q.type === 'description' ? '' : q.type === 'radio' ? renderRadioOptions(q, index) : q.type === 'betting' ? renderBettingOptions(q, index) : q.type === 'ordering' ? renderOrderingOptions(q, index) : q.type === 'estimate' ? renderEstimateOptions(q, index) : q.type === 'pairing' ? renderPairingOptions(q, index) : q.type === 'photo_video' ? renderPhotoVideoOptions(q, index) : renderValidation(q, index)}
+            ${q.type === 'description' ? '' : q.type === 'radio' ? renderRadioOptions(q, index) : q.type === 'betting' ? renderBettingOptions(q, index) : q.type === 'ordering' ? renderOrderingOptions(q, index) : q.type === 'estimate' ? renderEstimateOptions(q, index) : q.type === 'pairing' ? renderPairingOptions(q, index) : q.type === 'photo_video' ? renderPhotoVideoOptions(q, index) : q.type === 'vote' ? renderVoteOptions(q, index) : renderValidation(q, index)}
 
             <div class="card-actions">
                 ${(q.type !== 'description' && q.type !== 'betting' && q.type !== 'ordering' && q.type !== 'estimate' && q.type !== 'pairing' && q.type !== 'photo_video') ? `
@@ -1571,6 +1572,36 @@ function renderValidation(q, index) {
             `}
         </div>
     `;
+}
+
+function renderVoteOptions(q, index) {
+    const options = (q.options || '').split(',').map(o => o.trim()).filter(o => o);
+
+    let html = '<div class="radio-options">';
+    html += `
+        <div class="radio-points-toggle" style="color: #80868b; font-style: italic; cursor: default; user-select: none;">
+            🗳️ Teams vote for one option, then predict the winner. The option with the most votes wins.
+        </div>`;
+
+    options.forEach((opt, optIndex) => {
+        html += `
+            <div class="radio-option">
+                <div class="radio-circle"></div>
+                <input type="text" value="${escapeHtml(opt)}"
+                       onchange="updateRadioOption(${index}, ${optIndex}, this.value)"
+                       placeholder="Option ${optIndex + 1}">
+                <button type="button" class="option-delete-btn" onclick="removeRadioOption(${index}, ${optIndex})" title="Remove option">×</button>
+            </div>
+        `;
+    });
+    html += `
+        <div class="radio-option">
+            <div class="radio-circle"></div>
+            <input type="text" placeholder="Add option"
+                   onchange="addRadioOption(${index}, this.value); this.value = '';">
+        </div>
+    </div>`;
+    return html;
 }
 
 function renderBettingOptions(q, index) {

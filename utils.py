@@ -319,6 +319,21 @@ def calculate_points_for_answer(question_config, answer_text, other_answers=None
             return -float(penalty_points)
         return 0.0
 
+    elif q_type == 'vote':
+        # Vote/poll question - points awarded if the team's prediction matches the winning option
+        correct_answer = question_config.get('correct_answer', '')
+        if not correct_answer or not answer_text:
+            return 0.0
+        try:
+            import json as _json
+            answer_data = _json.loads(answer_text)
+            prediction = answer_data.get('predict', '')
+            if str(prediction).strip().lower() == str(correct_answer).strip().lower():
+                return float(base_points)
+        except (ValueError, TypeError, Exception):
+            pass
+        return 0.0
+
     elif q_type == 'photo_video':
         # Photo/video task - points awarded on upload, handled by media upload endpoint
         # If this is called directly (e.g. during re-score), check if media was uploaded

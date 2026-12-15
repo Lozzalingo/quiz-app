@@ -1182,6 +1182,7 @@ function buildColumns(config, customCols = []) {
             // Answer column
             const answerField = `r${round.round_id}_q${q.id}_text`;
             const isPhotoVideo = q.type === 'photo_video';
+            const isVote = q.type === 'vote';
             const mediaUrlField = `r${round.round_id}_q${q.id}_media_url`;
             const mediaTypeField = `r${round.round_id}_q${q.id}_media_type`;
             cols.push({
@@ -1191,7 +1192,7 @@ function buildColumns(config, customCols = []) {
                 minWidth: 150,
                 cssClass: "col-answer",
                 headerTooltip: q.text,
-                editor: isPhotoVideo ? false : "input",
+                editor: (isPhotoVideo || isVote) ? false : "input",
                 formatter: isPhotoVideo ? function(cell) {
                     var row = cell.getRow().getData();
                     var url = row[mediaUrlField];
@@ -1201,6 +1202,15 @@ function buildColumns(config, customCols = []) {
                         return '<span class="media-thumb" onclick="openSpreadsheetMedia(\'' + url + '\', \'video\')" style="cursor:pointer;color:#7c4dff;">🎬 View Video</span>';
                     }
                     return '<img src="' + url + '" class="media-thumb-img" onclick="openSpreadsheetMedia(\'' + url + '\', \'image\')" style="height:40px;border-radius:4px;cursor:pointer;">';
+                } : isVote ? function(cell) {
+                    var val = cell.getValue() || '';
+                    if (!val) return '';
+                    try {
+                        var data = JSON.parse(val);
+                        var vote = data.vote || '';
+                        var predict = data.predict || '';
+                        return (vote ? '🗳 ' + vote : '') + (predict ? ' / 🏆 ' + predict : '');
+                    } catch(e) { return val; }
                 } : undefined,
                 headerClick: function(e, column) {
                     makeQuestionHeaderEditable(column, round.round_id, q.id, q.text);
@@ -1249,6 +1259,9 @@ function buildColumns(config, customCols = []) {
                 const entries = Object.entries(q.option_points);
                 validationText = entries.map(([opt, pts]) => `${opt}:${pts}`).join(' | ');
                 headerTooltipText = 'Custom points: ' + entries.map(([opt, pts]) => `${opt} = ${pts}pts`).join(', ');
+            } else if (q.type === 'vote') {
+                validationText = q.correct_answer ? `🏆 ${q.correct_answer}` : 'Set winner';
+                headerTooltipText = `Winner: ${q.correct_answer || 'not set — click to set after voting'}`;
             } else {
                 validationText = q.validation || q.correct_answer || "✓";
                 headerTooltipText = q.type === 'radio' ? `Correct: ${q.correct_answer || 'not set'}` : `Pattern: ${q.validation || 'not set'}`;
@@ -1266,6 +1279,8 @@ function buildColumns(config, customCols = []) {
                     if (q.custom_option_points) {
                         // For custom option points, show option points editor
                         showOptionPointsEditor(column, round.round_id, q.id, q.options, q.option_points);
+                    } else if (q.type === 'vote') {
+                        showVoteWinnerPicker(column, round.round_id, q.id, q.options, q.correct_answer);
                     } else {
                         const currentVal = q.type === 'radio' ? (q.correct_answer || '') : (q.validation || '');
                         makeValidationHeaderEditable(column, round.round_id, q.id, q.type, currentVal);
@@ -1643,6 +1658,62 @@ function makeQuestionHeaderEditable(column, roundId, questionId, fullText) {
     createHeaderInput(titleEl, fullText, (newName) => updateQuestionText(roundId, questionId, newName));
 }
 
+async function showVoteWinnerPicker(column, roundId, questionId, optionsStr, currentWinner) {
+    // Fetch live tally then show a modal to pick the winner
+    let tally = {};
+    let predictTally = {};
+    try {
+        const res = await fetch(`/api/round/${roundId}/question/${questionId}/vote_tally`);
+        const data = await res.json();
+        if (data.success) {
+            tally = data.vote_tally || {};
+            predictTally = data.predict_tally || {};
+        }
+    } catch(e) {}
+
+    const options = (optionsStr || '').split(',').map(o => o.trim()).filter(o => o);
+    const totalVotes = Object.values(tally).reduce((s, n) => s + n, 0);
+
+    let tallyHtml = options.map(opt => {
+        const votes = tally[opt] || 0;
+        const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+        const isWinner = opt === currentWinner;
+        return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+            <div style="flex:1;font-size:13px;${isWinner ? 'font-weight:700;color:var(--brand-primary);' : ''}">${opt}</div>
+            <div style="width:120px;background:#f1f3f4;border-radius:4px;height:8px;overflow:hidden;">
+                <div style="width:${pct}%;background:var(--brand-primary);height:100%;border-radius:4px;transition:width 0.3s;"></div>
+            </div>
+            <div style="font-size:12px;color:#5f6368;width:60px;text-align:right;">${votes} vote${votes !== 1 ? 's' : ''} (${pct}%)</div>
+            <button type="button" name="set_winner_${opt.replace(/\s/g,'_')}"
+                    onclick="setVoteWinner(${roundId}, '${questionId}', ${JSON.stringify(opt)})"
+                    style="font-size:11px;padding:3px 8px;border:1px solid ${isWinner ? 'var(--brand-primary)' : '#dadce0'};border-radius:4px;background:${isWinner ? 'var(--brand-primary)' : 'white'};color:${isWinner ? 'white' : '#5f6368'};cursor:pointer;white-space:nowrap;">
+                ${isWinner ? '🏆 Winner' : 'Set winner'}
+            </button>
+        </div>`;
+    }).join('');
+
+    // Open the modal and populate it with HTML content directly
+    document.getElementById('modal-icon').textContent = '🗳️';
+    document.getElementById('modal-title').textContent = 'Vote Tally';
+    const msgEl = document.getElementById('modal-message');
+    msgEl.style.textAlign = 'left';
+    msgEl.innerHTML = `
+        <span style="font-size:13px;color:#5f6368;display:block;margin-bottom:16px;">
+            ${totalVotes} vote${totalVotes !== 1 ? 's' : ''} cast. Click "Set winner" to award prediction points.
+        </span>
+        ${tallyHtml || '<span style="color:#5f6368;">No votes yet.</span>'}
+    `;
+    document.getElementById('modal-actions').innerHTML = `
+        <button class="modal-btn modal-btn-cancel" name="close_vote_tally_modal" onclick="closeModal(); document.getElementById('modal-message').style.textAlign='';">Close</button>
+    `;
+    document.getElementById('modal').classList.add('show');
+}
+
+async function setVoteWinner(roundId, questionId, winner) {
+    await updateQuestionValidation(roundId, questionId, 'vote', winner);
+    closeModal();
+}
+
 function makeValidationHeaderEditable(column, roundId, questionId, qType, currentVal) {
     const header = column.getElement();
     const titleEl = header.querySelector('.tabulator-col-title');
@@ -1711,7 +1782,7 @@ function showOptionPointsEditor(column, roundId, questionId, optionsStr, current
 }
 
 async function updateQuestionValidation(roundId, questionId, qType, newVal) {
-    const body = qType === 'radio' ? { correct_answer: newVal } : { validation: newVal };
+    const body = (qType === 'radio' || qType === 'vote') ? { correct_answer: newVal } : { validation: newVal };
     const response = await fetch(`/api/round/${roundId}/question/${questionId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

@@ -305,6 +305,40 @@ body.timer-active {
     margin-top: 8px;
 }
 
+.vote-section {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.vote-block-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #5f6368;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+
+.vote-divider {
+    border: none;
+    border-top: 1px solid #e0e0e0;
+    margin: 0;
+}
+
+.vote-winner-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #e8f5e9;
+    border: 1px solid #a5d6a7;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #2e7d32;
+}
+
 .submit-section {
     background: white;
     border-radius: 8px;
@@ -1575,6 +1609,60 @@ body.timer-active {
                     <div class="upload-preview" id="upload-preview-{{ question.id }}" style="display:none;"></div>
                     {% endif %}
                 </div>
+            {% endif %}
+
+            {% elif question.type == 'vote' %}
+                {% set options = question.options.split(',') if question.options else [] %}
+                {% set existing = existing_answers.get(question.id, '') %}
+                {% if existing and existing.startswith('{') %}
+                    {% set existing_data = existing | fromjson if existing else {} %}
+                {% else %}
+                    {% set existing_data = {} %}
+                {% endif %}
+                {% set winner = question.correct_answer or '' %}
+
+                {% if winner %}
+                <div class="vote-winner-banner">
+                    🏆 The winner is: {{ winner }}
+                </div>
+                {% endif %}
+
+                <div class="vote-section">
+                    <div>
+                        <div class="vote-block-label">🗳️ Cast your vote</div>
+                        <div class="radio-group">
+                            {% for option in options %}
+                            <label class="radio-option">
+                                <input type="radio"
+                                       name="vote_{{ question.id }}"
+                                       value="{{ option.strip() }}"
+                                       {{ 'checked' if option.strip() == existing_data.get('vote', '') else '' }}
+                                       {{ 'disabled' if read_only else '' }}>
+                                <span>{{ option.strip() }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <hr class="vote-divider">
+
+                    <div>
+                        <div class="vote-block-label">🏆 Who do you think will win?</div>
+                        <div class="radio-group">
+                            {% for option in options %}
+                            <label class="radio-option">
+                                <input type="radio"
+                                       name="predict_{{ question.id }}"
+                                       value="{{ option.strip() }}"
+                                       {{ 'checked' if option.strip() == existing_data.get('predict', '') else '' }}
+                                       {{ 'disabled' if read_only else '' }}>
+                                <span>{{ option.strip() }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
             {% endif %}
 
             {% if question.points and question.points != 1 %}

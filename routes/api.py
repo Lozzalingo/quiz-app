@@ -309,6 +309,46 @@ def update_question(round_id, question_id):
     return jsonify({'success': True})
 
 
+@bp.route('/round/<int:round_id>/question/<question_id>/vote_tally', methods=['GET'])
+@admin_required_api
+def get_vote_tally(round_id, question_id):
+    """Return vote counts per option for a vote-type question."""
+    round_obj = Round.query.get_or_404(round_id)
+    questions = round_obj.get_questions()
+    question = next((q for q in questions if str(q.get('id')) == str(question_id)), None)
+    if not question or question.get('type') != 'vote':
+        return jsonify({'success': False, 'error': 'Not a vote question'}), 400
+
+    options = [o.strip() for o in (question.get('options') or '').split(',') if o.strip()]
+    tally = {opt: 0 for opt in options}
+    predict_tally = {opt: 0 for opt in options}
+
+    answers = Answer.query.filter_by(round_id=round_id, question_id=question_id).all()
+    for answer in answers:
+        if not answer.answer_text:
+            continue
+        try:
+            import json as _json
+            data = _json.loads(answer.answer_text)
+            vote = data.get('vote', '').strip()
+            predict = data.get('predict', '').strip()
+            if vote in tally:
+                tally[vote] += 1
+            if predict in predict_tally:
+                predict_tally[predict] += 1
+        except (ValueError, TypeError):
+            pass
+
+    return jsonify({
+        'success': True,
+        'options': options,
+        'vote_tally': tally,
+        'predict_tally': predict_tally,
+        'correct_answer': question.get('correct_answer', ''),
+        'total_votes': len(answers)
+    })
+
+
 @bp.route('/game/<int:game_id>/answers', methods=['GET'])
 @admin_required_api
 def get_game_answers(game_id):
