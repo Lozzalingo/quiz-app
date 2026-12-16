@@ -1423,8 +1423,8 @@ function renderQuestions() {
                     <option value="ordering" ${q.type === 'ordering' ? 'selected' : ''}>Ordering</option>
                     <option value="estimate" ${q.type === 'estimate' ? 'selected' : ''}>Estimate</option>
                     <option value="pairing" ${q.type === 'pairing' ? 'selected' : ''}>Pairing</option>
-                    <option value="photo_video" ${q.type === 'photo_video' ? 'selected' : ''}>Photo/Video Task</option>
                     <option value="vote" ${q.type === 'vote' ? 'selected' : ''}>Vote / Poll</option>
+                    <option value="photo_video" ${q.type === 'photo_video' ? 'selected' : ''}>Photo/Video Task</option>
                 </select>
             </div>
 
@@ -1576,6 +1576,8 @@ function renderValidation(q, index) {
 
 function renderVoteOptions(q, index) {
     const options = (q.options || '').split(',').map(o => o.trim()).filter(o => o);
+    const bettingEnabled = !!(q.vote_betting && q.vote_betting.enabled);
+    const maxBet = (q.vote_betting && q.vote_betting.max_bet) || 3;
 
     let html = '<div class="radio-options">';
     html += `
@@ -1599,9 +1601,43 @@ function renderVoteOptions(q, index) {
             <div class="radio-circle"></div>
             <input type="text" placeholder="Add option"
                    onchange="addRadioOption(${index}, this.value); this.value = '';">
+        </div>`;
+
+    // Betting sub-option
+    html += `
+        <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e0e0e0;">
+            <div class="radio-points-toggle">
+                <input type="checkbox" id="vote-betting-${index}" ${bettingEnabled ? 'checked' : ''}
+                       onchange="toggleVoteBetting(${index}, this.checked)">
+                <label for="vote-betting-${index}">Enable betting on predictions</label>
+            </div>
+            ${bettingEnabled ? `
+            <div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
+                <span class="field-label" style="margin:0;">Max bet:</span>
+                <input type="number" class="points-input" value="${maxBet}"
+                       onchange="updateVoteBettingMax(${index}, parseInt(this.value))"
+                       min="1" max="20">
+                <span class="field-label" style="margin:0; color:#80868b;">points</span>
+            </div>
+            <div class="field-hint">Correct prediction + bet = base points + bet. Wrong prediction + bet = -bet.</div>
+            ` : ''}
         </div>
     </div>`;
     return html;
+}
+
+function toggleVoteBetting(qIndex, enabled) {
+    if (enabled) {
+        questions[qIndex].vote_betting = { enabled: true, max_bet: 3 };
+    } else {
+        delete questions[qIndex].vote_betting;
+    }
+    renderQuestions();
+}
+
+function updateVoteBettingMax(qIndex, val) {
+    if (!questions[qIndex].vote_betting) questions[qIndex].vote_betting = { enabled: true };
+    questions[qIndex].vote_betting.max_bet = val;
 }
 
 function renderBettingOptions(q, index) {

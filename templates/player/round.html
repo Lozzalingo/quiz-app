@@ -1620,6 +1620,10 @@ body.timer-active {
                     {% set existing_data = {} %}
                 {% endif %}
                 {% set winner = question.correct_answer or '' %}
+                {% set vote_betting = question.vote_betting or {} %}
+                {% set betting_enabled = vote_betting.get('enabled', false) %}
+                {% set max_bet = vote_betting.get('max_bet', 3) %}
+                {% set existing_bet = existing_data.get('bet_amount', 0) %}
 
                 {% if winner %}
                 <div class="vote-winner-banner">
@@ -1661,6 +1665,27 @@ body.timer-active {
                             {% endfor %}
                         </div>
                     </div>
+
+                    {% if betting_enabled %}
+                    <hr class="vote-divider">
+
+                    <div>
+                        <div class="vote-block-label">💰 Bet on your prediction</div>
+                        <div class="betting-amount" style="margin-top: 0;">
+                            <label>How many points do you want to bet? <span style="color:#80868b;">(max {{ max_bet }})</span></label>
+                            <input type="number"
+                                   class="betting-amount-input"
+                                   name="vote_bet_{{ question.id }}"
+                                   min="0"
+                                   max="{{ max_bet }}"
+                                   value="{{ existing_bet or 0 }}"
+                                   {{ 'disabled' if read_only else '' }}>
+                        </div>
+                        <div class="betting-warning">
+                            ⚠️ Correct prediction = base points + bet. Wrong = -bet.
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
 
             {% endif %}

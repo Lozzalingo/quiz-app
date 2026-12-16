@@ -321,6 +321,7 @@ def calculate_points_for_answer(question_config, answer_text, other_answers=None
 
     elif q_type == 'vote':
         # Vote/poll question - points awarded if the team's prediction matches the winning option
+        # If betting is enabled, correct prediction also returns the bet; wrong loses it
         correct_answer = question_config.get('correct_answer', '')
         if not correct_answer or not answer_text:
             return 0.0
@@ -328,8 +329,17 @@ def calculate_points_for_answer(question_config, answer_text, other_answers=None
             import json as _json
             answer_data = _json.loads(answer_text)
             prediction = answer_data.get('predict', '')
-            if str(prediction).strip().lower() == str(correct_answer).strip().lower():
-                return float(base_points)
+            bet_amount = answer_data.get('bet_amount', 0) or 0
+            try:
+                bet_amount = float(bet_amount)
+            except (ValueError, TypeError):
+                bet_amount = 0.0
+
+            correct = str(prediction).strip().lower() == str(correct_answer).strip().lower()
+            if correct:
+                return float(base_points) + float(bet_amount)
+            else:
+                return -float(bet_amount) if bet_amount else 0.0
         except (ValueError, TypeError, Exception):
             pass
         return 0.0

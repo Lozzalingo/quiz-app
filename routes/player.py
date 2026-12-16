@@ -539,7 +539,18 @@ def submit_round(round_id):
             predict_choice = request.form.get(f'predict_{q_id}', '').strip()
             if not vote_choice and not predict_choice:
                 continue  # Skip if neither answered
-            answer_text = json.dumps({'vote': vote_choice, 'predict': predict_choice})
+
+            # Collect optional bet amount (only present if vote_betting enabled on question)
+            bet_amount = 0
+            vote_betting = q.get('vote_betting', {})
+            if vote_betting and vote_betting.get('enabled'):
+                try:
+                    raw_bet = request.form.get(f'vote_bet_{q_id}', '0')
+                    bet_amount = max(0, min(int(raw_bet or 0), int(vote_betting.get('max_bet', 3))))
+                except (ValueError, TypeError):
+                    bet_amount = 0
+
+            answer_text = json.dumps({'vote': vote_choice, 'predict': predict_choice, 'bet_amount': bet_amount})
             # Points = 0 until admin sets the winning option (correct_answer)
             points = 0
 
