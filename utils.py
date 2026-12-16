@@ -335,7 +335,13 @@ def calculate_points_for_answer(question_config, answer_text, other_answers=None
             except (ValueError, TypeError):
                 bet_amount = 0.0
 
-            correct = str(prediction).strip().lower() == str(correct_answer).strip().lower()
+            # Handle draw: correct_answer stored as "DRAW:Red,Yellow"
+            if correct_answer.startswith('DRAW:'):
+                draw_options = [o.strip().lower() for o in correct_answer[5:].split(',')]
+                correct = str(prediction).strip().lower() in draw_options
+            else:
+                correct = str(prediction).strip().lower() == str(correct_answer).strip().lower()
+
             if correct:
                 return float(base_points) + float(bet_amount)
             else:

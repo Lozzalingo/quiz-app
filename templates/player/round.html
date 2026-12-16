@@ -1619,16 +1619,22 @@ body.timer-active {
                 {% else %}
                     {% set existing_data = {} %}
                 {% endif %}
-                {% set winner = question.correct_answer or '' %}
+                {% set result = question.correct_answer or '' %}
                 {% set vote_betting = question.vote_betting or {} %}
                 {% set betting_enabled = vote_betting.get('enabled', false) %}
                 {% set max_bet = vote_betting.get('max_bet', 3) %}
                 {% set existing_bet = existing_data.get('bet_amount', 0) %}
 
-                {% if winner %}
-                <div class="vote-winner-banner">
-                    🏆 The winner is: {{ winner }}
-                </div>
+                {% if result %}
+                    {% if result.startswith('DRAW:') %}
+                    <div class="vote-winner-banner" style="background:#fff8e1;border-color:#ffe082;color:#b06000;">
+                        🤝 It's a draw: {{ result[5:] }}
+                    </div>
+                    {% else %}
+                    <div class="vote-winner-banner">
+                        🏆 The winner is: {{ result }}
+                    </div>
+                    {% endif %}
                 {% endif %}
 
                 <div class="vote-section">

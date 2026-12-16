@@ -1260,8 +1260,14 @@ function buildColumns(config, customCols = []) {
                 validationText = entries.map(([opt, pts]) => `${opt}:${pts}`).join(' | ');
                 headerTooltipText = 'Custom points: ' + entries.map(([opt, pts]) => `${opt} = ${pts}pts`).join(', ');
             } else if (q.type === 'vote') {
-                validationText = q.correct_answer ? `🏆 ${q.correct_answer}` : 'Set winner';
-                headerTooltipText = `Winner: ${q.correct_answer || 'not set — click to set after voting'}`;
+                if (q.correct_answer && q.correct_answer.startsWith('DRAW:')) {
+                    const drawParts = q.correct_answer.slice(5);
+                    validationText = `🤝 Draw: ${drawParts}`;
+                    headerTooltipText = `Draw between: ${drawParts}`;
+                } else {
+                    validationText = q.correct_answer ? `🏆 ${q.correct_answer}` : 'Set winner';
+                    headerTooltipText = `Winner: ${q.correct_answer || 'not set — click to set after voting'}`;
+                }
             } else {
                 validationText = q.validation || q.correct_answer || "✓";
                 headerTooltipText = q.type === 'radio' ? `Correct: ${q.correct_answer || 'not set'}` : `Pattern: ${q.validation || 'not set'}`;
@@ -1674,23 +1680,47 @@ async function showVoteWinnerPicker(column, roundId, questionId, optionsStr, cur
     const options = (optionsStr || '').split(',').map(o => o.trim()).filter(o => o);
     const totalVotes = Object.values(tally).reduce((s, n) => s + n, 0);
 
+    // Detect ties
+    const maxVotes = totalVotes > 0 ? Math.max(...options.map(o => tally[o] || 0)) : 0;
+    const tiedOptions = maxVotes > 0 ? options.filter(o => (tally[o] || 0) === maxVotes) : [];
+    const isTie = tiedOptions.length > 1;
+
+    // Parse current winner/draw state
+    const isDraw = currentWinner && currentWinner.startsWith('DRAW:');
+    const drawOptions = isDraw ? currentWinner.slice(5).split(',').map(o => o.trim()) : [];
+
     let tallyHtml = options.map(opt => {
         const votes = tally[opt] || 0;
         const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
-        const isWinner = opt === currentWinner;
+        const isWinner = !isDraw && opt === currentWinner;
+        const isDrawWinner = isDraw && drawOptions.includes(opt);
+        const highlight = isWinner || isDrawWinner;
         return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-            <div style="flex:1;font-size:13px;${isWinner ? 'font-weight:700;color:var(--brand-primary);' : ''}">${opt}</div>
-            <div style="width:120px;background:#f1f3f4;border-radius:4px;height:8px;overflow:hidden;">
-                <div style="width:${pct}%;background:var(--brand-primary);height:100%;border-radius:4px;transition:width 0.3s;"></div>
+            <div style="flex:1;font-size:13px;${highlight ? 'font-weight:700;color:var(--brand-primary);' : ''}">${opt}</div>
+            <div style="width:100px;background:#f1f3f4;border-radius:4px;height:8px;overflow:hidden;">
+                <div style="width:${pct}%;background:${highlight ? 'var(--brand-primary)' : '#9aa0a6'};height:100%;border-radius:4px;"></div>
             </div>
-            <div style="font-size:12px;color:#5f6368;width:60px;text-align:right;">${votes} vote${votes !== 1 ? 's' : ''} (${pct}%)</div>
+            <div style="font-size:12px;color:#5f6368;width:70px;text-align:right;">${votes} vote${votes !== 1 ? 's' : ''} (${pct}%)</div>
             <button type="button" name="set_winner_${opt.replace(/\s/g,'_')}"
                     onclick="setVoteWinner(${roundId}, '${questionId}', ${JSON.stringify(opt)})"
-                    style="font-size:11px;padding:3px 8px;border:1px solid ${isWinner ? 'var(--brand-primary)' : '#dadce0'};border-radius:4px;background:${isWinner ? 'var(--brand-primary)' : 'white'};color:${isWinner ? 'white' : '#5f6368'};cursor:pointer;white-space:nowrap;">
-                ${isWinner ? '🏆 Winner' : 'Set winner'}
+                    style="font-size:11px;padding:3px 8px;border:1px solid ${isWinner ? 'var(--brand-primary)' : '#dadce0'};border-radius:4px;background:${isWinner ? 'var(--brand-primary)' : 'white'};color:${isWinner ? 'white' : '#5f6368'};cursor:pointer;white-space:nowrap;min-width:80px;">
+                ${isWinner ? '🏆 Winner' : (isDrawWinner ? '🤝 Draw' : 'Set winner')}
             </button>
         </div>`;
     }).join('');
+
+    // Draw button - shown if there's an actual tie in votes
+    const drawBtnHtml = isTie ? `
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid #e0e0e0;">
+            <div style="font-size:12px;color:#5f6368;margin-bottom:8px;">
+                🤝 ${tiedOptions.join(' and ')} are tied on ${maxVotes} vote${maxVotes !== 1 ? 's' : ''} each.
+            </div>
+            <button type="button" name="declare_draw"
+                    onclick="setVoteDraw(${roundId}, '${questionId}', ${JSON.stringify(tiedOptions)})"
+                    style="font-size:12px;padding:5px 12px;border:1.5px solid #f9ab00;border-radius:6px;background:${isDraw ? '#f9ab00' : 'white'};color:${isDraw ? 'white' : '#b06000'};cursor:pointer;font-weight:600;">
+                ${isDraw ? '🤝 Draw declared' : '🤝 Declare draw'}
+            </button>
+        </div>` : '';
 
     // Open the modal and populate it with HTML content directly
     document.getElementById('modal-icon').textContent = '🗳️';
@@ -1699,9 +1729,10 @@ async function showVoteWinnerPicker(column, roundId, questionId, optionsStr, cur
     msgEl.style.textAlign = 'left';
     msgEl.innerHTML = `
         <span style="font-size:13px;color:#5f6368;display:block;margin-bottom:16px;">
-            ${totalVotes} vote${totalVotes !== 1 ? 's' : ''} cast. Click "Set winner" to award prediction points.
+            ${totalVotes} vote${totalVotes !== 1 ? 's' : ''} cast. Set a winner or declare a draw to award points.
         </span>
         ${tallyHtml || '<span style="color:#5f6368;">No votes yet.</span>'}
+        ${drawBtnHtml}
     `;
     document.getElementById('modal-actions').innerHTML = `
         <button class="modal-btn modal-btn-cancel" name="close_vote_tally_modal" onclick="closeModal(); document.getElementById('modal-message').style.textAlign='';">Close</button>
@@ -1712,6 +1743,14 @@ async function showVoteWinnerPicker(column, roundId, questionId, optionsStr, cur
 async function setVoteWinner(roundId, questionId, winner) {
     await updateQuestionValidation(roundId, questionId, 'vote', winner);
     closeModal();
+    document.getElementById('modal-message').style.textAlign = '';
+}
+
+async function setVoteDraw(roundId, questionId, tiedOptions) {
+    const drawValue = 'DRAW:' + tiedOptions.join(',');
+    await updateQuestionValidation(roundId, questionId, 'vote', drawValue);
+    closeModal();
+    document.getElementById('modal-message').style.textAlign = '';
 }
 
 function makeValidationHeaderEditable(column, roundId, questionId, qType, currentVal) {
