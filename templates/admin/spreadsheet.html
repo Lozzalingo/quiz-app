@@ -873,9 +873,19 @@ function getSavedColumnWidths() {
 // Socket.IO for real-time sync
 const socket = io();
 
-socket.on('connect', () => {
+function joinSpreadsheetRooms() {
     socket.emit('join_spreadsheet', { game_id: gameId });
+    socket.emit('join_game', { game_id: gameId });
+}
+
+socket.on('connect', () => {
+    joinSpreadsheetRooms();
 });
+
+// Defensive: join immediately if already connected (e.g. page loaded after socket connected)
+if (socket.connected) {
+    joinSpreadsheetRooms();
+}
 
 socket.on('score_updated', (data) => {
     if (!isLocalUpdate) loadDataPreserveScroll();
@@ -1449,21 +1459,27 @@ async function createAnswer(teamId, roundId, questionId, text) {
     return response.json();
 }
 
-// Update just the total score for a single row (without reloading entire table)
+// Update total score and round totals for a single row (without reloading entire table)
 async function updateRowTotal(row) {
     const teamId = row.getData().team_id;
     try {
-        // Fetch fresh data for just this team
         const response = await fetch(`/api/game/${gameId}/answers`);
         const data = await response.json();
         if (data.success && data.teams) {
             const teamData = data.teams.find(t => t.team_id === teamId);
             if (teamData) {
-                row.update({ total_score: teamData.total_score });
+                const updates = { total_score: teamData.total_score };
+                // Also update round total columns
+                if (teamData.rounds) {
+                    for (const [roundId, roundData] of Object.entries(teamData.rounds)) {
+                        updates[`round_${roundId}_total`] = roundData.round_points;
+                    }
+                }
+                row.update(updates);
             }
         }
     } catch (e) {
-        console.error('Error updating row total:', e);
+        console.error('[Spreadsheet] Error updating row total:', e);
     }
 }
 

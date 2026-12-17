@@ -137,9 +137,36 @@ def update_questions(round_id):
                 old_pairing.get('points_per_pair') != new_pairing.get('points_per_pair')):
                 questions_to_rescore.append(new_q)
 
+        elif q_type in ('text', 'number', 'radio') and q_id in old_questions_map:
+            old_q = old_questions_map[q_id]
+            # Re-score if validation pattern, correct answer, tiered answers or base points changed
+            if (old_q.get('validation') != new_q.get('validation') or
+                old_q.get('correct_answer') != new_q.get('correct_answer') or
+                old_q.get('tiered_answers') != new_q.get('tiered_answers') or
+                old_q.get('points') != new_q.get('points') or
+                old_q.get('penalty_points') != new_q.get('penalty_points')):
+                questions_to_rescore.append(new_q)
+
+        elif q_type == 'vote' and q_id in old_questions_map:
+            old_q = old_questions_map[q_id]
+            # Re-score when winner (correct_answer) or base points change
+            if (old_q.get('correct_answer') != new_q.get('correct_answer') or
+                old_q.get('points') != new_q.get('points')):
+                questions_to_rescore.append(new_q)
+
+        elif q_type == 'betting' and q_id in old_questions_map:
+            old_q = old_questions_map[q_id]
+            old_betting = old_q.get('betting', {})
+            new_betting = new_q.get('betting', {})
+            # Re-score when results or multipliers change
+            if (old_q.get('betting_results') != new_q.get('betting_results') or
+                old_betting.get('multipliers') != new_betting.get('multipliers')):
+                questions_to_rescore.append(new_q)
+
     round_obj.set_questions(new_questions)
 
-    # Re-score answers for estimate questions with changed configs
+    # Re-score answers for questions whose scoring config changed
+    from utils import apply_round_deduplication
     rescored_teams = set()
     for q in questions_to_rescore:
         q_id = q.get('id')
@@ -149,6 +176,10 @@ def update_questions(round_id):
             if answer.points != new_points:
                 answer.points = new_points
                 rescored_teams.add(answer.team_id)
+
+    # Re-apply deduplication for all affected teams
+    for tid in rescored_teams:
+        apply_round_deduplication(tid, round_id, new_questions, Answer)
 
     db.session.commit()
 
@@ -528,10 +559,9 @@ def update_answer_text(answer_id):
     # Emit Socket.IO event
     try:
         from app import socketio
-        socketio.emit('score_updated', {
-            'answer_id': answer.id
-        }, room=f'spreadsheet_{game_id}')
-        # Also emit to game room for players viewing their answers
+        score_payload = {'answer_id': answer.id}
+        socketio.emit('score_updated', score_payload, room=f'spreadsheet_{game_id}')
+        socketio.emit('score_updated', score_payload, room=f'game_{game_id}')
         socketio.emit('answer_score_updated', {
             'round_id': answer.round_id,
             'question_id': answer.question_id,
@@ -643,15 +673,17 @@ def update_answer_score(answer_id):
     # Emit Socket.IO event for real-time spreadsheet sync
     try:
         from app import socketio
-        socketio.emit('score_updated', {
+        score_payload = {
             'answer_id': answer.id,
             'points': answer.points,
             'bonus_points': answer.bonus_points,
             'penalty_points': answer.penalty_points,
             'notes': answer.notes,
             'total': answer.total_points
-        }, room=f'spreadsheet_{game_id}')
-        # Also emit to game room for players viewing their answers
+        }
+        socketio.emit('score_updated', score_payload, room=f'spreadsheet_{game_id}')
+        socketio.emit('score_updated', score_payload, room=f'game_{game_id}')
+        # Also emit detailed event for players viewing their answers
         socketio.emit('answer_score_updated', {
             'round_id': answer.round_id,
             'question_id': answer.question_id,

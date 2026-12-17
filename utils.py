@@ -286,10 +286,24 @@ def calculate_points_for_answer(question_config, answer_text, other_answers=None
                 return -float(penalty_points)
             return 0.0
 
-        # Number question - use math formula if provided
+        # Number question
         if validation:
-            return calculate_math_score(validation, answer_text, other_answers)
-        # No formula - just check if it's a valid number
+            # If the validation contains 'answer', it's a scoring formula (e.g. 'answer * 4')
+            # If it's a plain number, it's the correct answer - exact match only
+            if 'answer' in validation.lower():
+                return calculate_math_score(validation, answer_text, other_answers)
+            else:
+                try:
+                    if float(answer_text) == float(validation):
+                        return float(base_points)
+                    if answer_text and answer_text.strip() and penalty_points:
+                        return -float(penalty_points)
+                    return 0.0
+                except (ValueError, TypeError):
+                    if answer_text and answer_text.strip() and penalty_points:
+                        return -float(penalty_points)
+                    return 0.0
+        # No validation - just check if it's a valid number
         try:
             float(answer_text)
             return float(base_points)
